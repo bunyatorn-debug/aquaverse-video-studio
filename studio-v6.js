@@ -4,8 +4,8 @@ const read=(k,d)=>{try{return JSON.parse(sessionStorage.getItem(k))??d}catch{ret
 const jid=x=>typeof x==='string'&&/^mvp-[A-Za-z0-9_-]{8,75}$/.test(x), uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(x), goodFile=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{10,150}$/.test(x);
 const defaults={prompt:'',duration:15,ratio:'9:16',pacing:'balanced',framing:'FILL',thumbnailAnalysis:true,accents:false};
 // aqv-framing-ui-1: how footage whose shape differs from the output is placed (renderer aqv-framing-1). FILL is the trial default.
-const framingModes=[['FILL','Fill (crop)'],['AUTO','Auto'],['FIT','Fit (bars)'],['BLUR','Blur background']];
-const framingHelp={FILL:'Fills the frame by cropping the centre. Edges of wide shots may be cut off.',AUTO:'Footage that already matches stays as is; other footage gets a small crop or a blurred background.',FIT:'Shows the whole frame and adds black bars when the footage shape differs.',BLUR:'Shows the whole frame over a blurred copy of itself instead of black bars.'};
+const framingModes=[['FILL','Fill (crop)'],['AUTO','Auto'],['FIT','Original (no crop)'],['BLUR','Blur background']];
+const framingHelp={FILL:'Fills the frame by cropping the centre. Edges of wide shots may be cut off.',AUTO:'Footage that already matches stays as is; other footage gets a small crop or a blurred background.',FIT:'Keeps the footage as it is: no crop, no zoom, no blur. Black bars appear when the footage shape differs from the video.',BLUR:'Shows the whole frame over a blurred copy of itself instead of black bars.'};
 const framingOk=v=>framingModes.some(([m])=>m===v),framingLabel=v=>(framingModes.find(([m])=>m===v)||[])[1];
 const navs=[['create','＋','Create video'],['editor','▥','Shot editor'],['finish','✦','Finishing & branding'],['history','◷','Video history'],['media','▤','Media library']];
 const SUPABASE_URL='https://bmwcmfsraixtmjnjzhtz.supabase.co';
