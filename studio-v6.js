@@ -11,7 +11,7 @@ const navs=[['create','＋','Create video'],['editor','▥','Shot editor'],['fin
 const SUPABASE_URL='https://bmwcmfsraixtmjnjzhtz.supabase.co';
 const SUPABASE_PUBLIC_KEY='sb_publishable_PBZxSAUxikkK5gQ6kAKAEg_dwUe2vtE';
 const EDGE_URL=SUPABASE_URL+'/functions/v1/aquaverse-video-studio';
-const auth=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLIC_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'aqv-video-studio-v61-auth'}});
+const auth=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLIC_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'aqv-video-studio-v61-auth'}});
 let createDraft={...defaults}, view='settings', chosen=null, shot=0, media=[], assets=[], styleDefaults={}, account=null, connected=false, sessionEpoch=0, busy=false, polling=false, timer=null, paused=false, finishDraft=null;
 // V6.3 private media preview. Signed URLs and player state are memory-only.
 let outroAvailable=false, previewVersion=false, previewEpoch=0, previewCache=null, previewTimer=null;
@@ -131,7 +131,7 @@ function render(){
   $('app').innerHTML=!connected?settingsPage():({create:createPage,editor:editorPage,finish:finishPage,history:historyPage,media:mediaPage,settings:settingsPage}[view]||createPage)();
 }
 function settingsPage(){
-  if(!connected)return `<section class="login-card"><div class="brand">AQUAVERSE</div><small>VIDEO STUDIO / V6.3.1A</small>${heading('Welcome back','Sign in with your existing Aquaverse account.')}<form onsubmit="event.preventDefault();login()"><div class="field"><label for="email">Email address</label><input id="email" type="email" autocomplete="username" required maxlength="254" placeholder="Company email"></div><br><div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="Your existing password"></div><div class="row" style="margin-top:22px"><button class="primary" type="submit" ${disable(busy||!auth)}>${busy?'Checking access…':'Sign in'}</button><button type="button" ${disable(busy||!auth)} onclick="logout()">Clear saved session</button></div></form><p class="muted">Authorized members only. Your session is remembered on this browser. Sign out on shared computers. Contact the administrator if you need access or a password reset.</p></section>`;
+  if(!connected)return `<section class="login-card"><div class="brand">AQUAVERSE</div><small>VIDEO STUDIO / V6.3.1A</small>${heading('Welcome back','Sign in with your existing Aquaverse account.')}<button class="primary" type="button" style="width:100%;margin:6px 0 6px" ${disable(busy||!auth)} onclick="googleLogin()">${busy?'Checking access…':'Sign in with Google'}</button><p class="muted" style="margin:0 0 14px">For staff who already have Video Studio access. Use the Google account with the same company email.</p><details><summary class="muted">Sign in with email and password</summary><br><form onsubmit="event.preventDefault();login()"><div class="field"><label for="email">Email address</label><input id="email" type="email" autocomplete="username" required maxlength="254" placeholder="Company email"></div><br><div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="Your existing password"></div><div class="row" style="margin-top:22px"><button class="primary" type="submit" ${disable(busy||!auth)}>${busy?'Checking access…':'Sign in'}</button><button type="button" ${disable(busy||!auth)} onclick="logout()">Clear saved session</button></div></form></details><p class="muted">Authorized members only. Your session is remembered on this browser. Sign out on shared computers. Contact the administrator if you need access or a password reset.</p></section>`;
   return heading('Account & access','Authenticated company workspace.')+`<div class="panel"><h2>Signed in</h2><p>${esc(account?.email||'Authorized member')}</p><p class="muted">Session and access are checked by Supabase. The renderer key is stored on the server, not this website.</p><button ${disable(busy||polling)} onclick="logout()">Sign out</button></div><div class="panel"><h2>Demo limits</h2><p class="muted">720p · 9:16 or 16:9 · 30 fps · 15–120 seconds (15–30 recommended). Authorized members share the demo workspace; verified video history is shared across authorized members. Active request recovery is account-specific. Private Drive links require separate Drive access. No cancellation or full catalog access.</p><button onclick="clearHistory()">Clear local tracking cache (shared history stays)</button></div>`;
 }
 function createPage(){return heading('What are we creating?','Turn existing Aquaverse footage into a finished, branded video.')+`<div class="panel"><label>VIDEO PROMPT</label><textarea maxlength="1500" oninput="createDraft.prompt=this.value" placeholder="Create an upbeat vertical montage of the park, slides and guest experiences…">${esc(createDraft.prompt)}</textarea><div class="line"></div><div class="row">${field('Duration (15–120 seconds)',`<input type="number" min="15" max="120" value="${esc(createDraft.duration)}" oninput="createDraft.duration=Number(this.value)">`)}${field('Aspect ratio',`<select onchange="createDraft.ratio=this.value">${opts(['9:16','16:9'],createDraft.ratio)}</select>`)}${field('Pacing',`<select onchange="createDraft.pacing=this.value;if(createDraft.pacing!=='dynamic')createDraft.accents=false;render()">${opts([['dynamic','Dynamic'],['balanced','Balanced'],['cinematic','Cinematic']],createDraft.pacing)}</select>`)}${field('Framing',`<select onchange="createDraft.framing=this.value;render()">${opts(framingModes,createDraft.framing)}</select>`)}</div><p class="muted" style="margin:8px 0 0">Framing: ${esc(framingHelp[createDraft.framing]||'')}</p><div class="row between" style="margin-top:20px"><label><input type="checkbox" ${createDraft.thumbnailAnalysis?'checked':''} onchange="createDraft.thumbnailAnalysis=this.checked"> Enable AI thumbnail analysis</label><label><input type="checkbox" ${createDraft.accents?'checked':''} ${disable(createDraft.pacing!=='dynamic')} onchange="createDraft.accents=this.checked"> Allow short accents (dynamic only)</label><button class="primary" ${disable(blocked())} onclick="generate()">Generate video ↑</button></div><p class="muted">Actual job and render status, not an estimated percentage.</p>${!historyReady?'<div class="notice">Shared history is not ready. <button onclick="loadHistory()">Retry history connection</button></div>':''}</div>${createJobSummary()}`}
@@ -222,6 +222,19 @@ async function login(){
   try{const {data,error}=await auth.auth.signInWithPassword({email,password});if(epoch!==sessionEpoch)return;if(error||!data?.session)throw Error('Sign-in failed. Check your credentials or contact the administrator.');await connectSession(data.session);}
   catch(e){if(epoch===sessionEpoch){busy=false;render();msg(e.message,true)}}
 }
+// aqv-google-signin-p1: Google OAuth (PKCE) for existing accounts. Supabase returns to this page; restoreSession() finishes sign-in.
+async function googleLogin(){
+  if(!auth||busy||polling||connected)return;
+  busy=true;render();
+  try{const {error}=await auth.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)throw error;}
+  catch{busy=false;render();msg('Google sign-in could not start. Try again or use email and password.',true)}
+}
+function takeOAuthResult(){
+  const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));
+  const err=q.get('error_description')||h.get('error_description')||q.get('error')||h.get('error');
+  if(q.has('code')||q.has('error')||h.has('error')||h.has('access_token'))history.replaceState(null,'',location.pathname);
+  return err?String(err).slice(0,200):'';
+}
 async function logout(){
   if(!auth||busy||polling)return msg('Wait for the current request to return before signing out.',true);
   if(connected&&active()&&!confirm('Sign out? Existing jobs continue. Save your job/request IDs if needed.'))return;
@@ -232,7 +245,7 @@ async function logout(){
 async function restoreSession(){
   if(!auth){msg('Authentication library did not load. Refresh or contact the administrator.',true);return;}
   busy=true;render();const epoch=sessionEpoch;
-  try{const {data,error}=await auth.auth.getSession();if(epoch!==sessionEpoch)return;if(error)throw Error('Could not restore session. Sign in again.');if(data?.session){await connectSession(data.session);return;}busy=false;render();}
+  try{const {data,error}=await auth.auth.getSession();const oauthError=takeOAuthResult();if(epoch!==sessionEpoch)return;if(error)throw Error('Could not restore session. Sign in again.');if(data?.session){await connectSession(data.session);return;}busy=false;render();if(oauthError)msg('Google sign-in was not completed. Only existing Video Studio accounts can use Google sign-in; use email and password or contact the administrator. ('+oauthError+')',true);}
   catch(e){if(epoch===sessionEpoch)expireWorkspace(e.message);}
 }
 if(auth)auth.auth.onAuthStateChange((event,session)=>{
