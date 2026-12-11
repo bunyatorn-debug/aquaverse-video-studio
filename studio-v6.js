@@ -245,7 +245,7 @@ const TEMPLATE_1212={name:'12.12 Year-end deal (Thai, 15 s)',language:'th',speed
   {start_seconds:12,end_seconds:15,position:'center',box:true,lines:[{text:'โปรเพียง 3 วัน!',color:'#FFFFFF',size_pct:7},{text:'12–14 ธ.ค. 69',color:'#FFFFFF',size_pct:6.5},{text:'จองเลย!',color:'#FFFFFF',size_pct:8}],script:'สิบสองถึงสิบสี่ธันวา จองเลย!'}]};
 function defaultCampaign(){return {enabled:false,language:'th',voice_id:'',speed:1,volume:1,music_volume:0.15,cards:[]}}
 const cmpCard=c=>({start_seconds:Number(c.start_seconds)||0,end_seconds:Number(c.end_seconds)||0,position:['top','center','bottom'].includes(c.position)?c.position:'center',box:c.box!==false,lines:(Array.isArray(c.lines)?c.lines:[]).slice(0,4).map(l=>({text:String(l.text||'').slice(0,48),color:/^#[A-Fa-f0-9]{6}$/.test(l.color||'')?l.color:'#FFFFFF',size_pct:Number(l.size_pct)||6,...(l.style&&typeof l.style==='object'?{style:{...l.style}}:{})})),...(c.style&&typeof c.style==='object'?{style:{...c.style}}:{}),preset:typeof c.preset==='string'?c.preset:'',script:String(c.script||'').slice(0,800),take:1,result:null,sig:'',busy:false,error:''});
-function loadCampaign(cfg){const c=finishDraft.cmp;c.enabled=true;c.language=cfg.language==='en'?'en':'th';c.speed=Number(cfg.speed)||1;c.voice_id='';c.cards=(cfg.cards||[]).slice(0,6).map(cmpCard);
+function loadCampaign(cfg){const c=finishDraft.cmp;c.enabled=true;c.language=cfg.language==='en'?'en':'th';c.speed=Number(cfg.speed)||1;c.voice_id='';c.cards=(cfg.cards||[]).slice(0,6).map(cmpCard);if(cfg===TEMPLATE_1212&&current()?.ratio==='16:9')c.cards.forEach(x=>x.lines.forEach(l=>{l.size_pct=Math.max(3,Math.round(l.size_pct*7)/10)}));
   // Timed cards replace the single opening/closing text for this revision (user can still edit them).
   finishDraft.f.title_text='';finishDraft.f.closing_text='';finishDraft.f.style.end_card=false;if(outroAvailable&&current()?.ratio==='9:16')Object.assign(finishDraft.f.style,{outro_enabled:true,outro_seconds:2,outro_fade:true,outro_audio:'silent'});render();msg('Campaign loaded. Check every card, then generate the voiceover.');}
 function savedCampaigns(){try{const x=JSON.parse(localStorage.getItem(CAMPAIGN_STORE)||'{}');return x&&typeof x==='object'?x:{}}catch{return {}}}
@@ -261,7 +261,7 @@ function cardProblems(j,c){const secs=voVideoSeconds(j),out=[];let prev=0;c.card
   if(x.start_seconds<prev-1e-6)out.push(`Card ${n} overlaps the previous card.`);prev=x.end_seconds;
   if(secs&&x.end_seconds>secs+1e-6)out.push(`Card ${n} ends after the video (${secs.toFixed(1)} s).`);
   if(!x.lines.length||x.lines.length>4)out.push(`Card ${n}: 1–4 lines.`);
-  x.lines.forEach(l=>{const t=l.text;if(!t||t.length>48||t.trim()!==t||/[\u0000-\u001f\u007f{}\\]/.test(t))out.push(`Card ${n}: each line 1–48 characters, no { } \\ or spaces at the ends.`);});});out.push(...typoCardsErrors(c.cards));return [...new Set(out)];}
+  x.lines.forEach(l=>{const t=l.text;if(!t||t.length>48||t.trim()!==t||/[\u0000-\u001f\u007f{}\\]/.test(t))out.push(`Card ${n}: each line 1–48 characters, no { } \\ or spaces at the ends.`);});});out.push(...typoCardsErrors(c.cards),...typoCoverageErrors(j,c.cards));return [...new Set(out)];}
 // aqv-typography-1 shared rules (Workflow 04 node 01 + frontend). Mirror of the renderer (render_finish_v5e.py patched_v3);
 // tests/test_rules_parity.cjs proves both give the same verdict. The renderer stays the authority (it also measures width).
 const TYPO_FONTS={'Tahoma':{thai:true,weights:[400,700]},'Kanit':{thai:true,weights:[300,400,500,600,700,800,900]},'Prompt':{thai:true,weights:[300,400,500,600,700,800,900]},
@@ -322,6 +322,14 @@ function cardPreview(x,j){const W=j?.ratio==='16:9'?1280:720,H=W===1280?720:1280
     return `<div style="position:absolute;left:${x0*sc}px;width:${(x1-x0)*sc}px;top:${cyl}px;transform:translateY(-50%) scaleX(${sx.toFixed(3)});text-align:center;white-space:nowrap;color:${esc(l.color)};font-family:'${esc(e.fam)}',Tahoma,sans-serif;font-weight:${e.wt};font-size:${fs.toFixed(2)}px;line-height:1;letter-spacing:${(e.sp*sc).toFixed(2)}px;-webkit-text-stroke:${(2*e.op*sc).toFixed(2)}px ${esc(e.oc)};paint-order:stroke fill;text-shadow:${(e.sh*sc).toFixed(2)}px ${(e.sh*sc).toFixed(2)}px 0 #000">${esc(l.text)||'&nbsp;'}</div>`;}).join('');
   const box=x.box?`<div style="position:absolute;left:${x0*sc}px;top:${y0*sc}px;width:${(x1-x0)*sc}px;height:${block*sc}px;background:${esc(boxCol)};opacity:${boxOp}"></div>`:'';
   return `<div class="typo-preview" style="position:relative;width:${pw}px;height:${H*sc}px;background:#2b3a46;border-radius:6px;overflow:hidden;margin:8px 0">${box}${rows}</div>${warn.map(w=>`<div class="notice err">${esc(w)}</div>`).join('')}<p class="muted">Preview uses the renderer's layout; ${x.style&&x.style.animation&&x.style.animation!=='fade'?esc(x.style.animation)+' animation':'animation'} shows in the rendered revision.</p>`;}
+// QC coverage pre-check: same geometry (card_layout) and same mask rule as the renderer's qc_finish (48x27 grid, one-cell padding,
+// at least 55 % of the frame must stay uncovered). Large multi-line cards on 16:9 fail it; warn before rendering instead of after.
+function typoCoverageErrors(j,cards){const W=j?.ratio==='16:9'?1280:720,H=W===1280?720:1280,m=Math.min(W,H),QW=48,QH=27,out=[];
+  (cards||[]).forEach((x,k)=>{const sizes=x.lines.map(l=>Math.round(m*(Number(l.size_pct)||6)/100)),pad=Math.floor(m*.035),block=sizes.reduce((a,s)=>a+Math.floor(s*1.5),0)+2*pad;
+    const cy=Math.floor(H*({top:.24,center:.5,bottom:.7}[x.position]||.5)),y0=Math.max(Math.floor(H*.06),Math.min(cy-Math.floor(block/2),Math.floor(H*.86)-block)),y1=y0+block,x0=Math.floor(W*.05),x1=Math.floor(W*.95);
+    let bad=0;for(let p=0;p<QW*QH;p++){const px=p%QW,py=Math.floor(p/QW);if((px+2)*W/QW>x0&&(px-1)*W/QW<x1&&(py+2)*H/QH>y0&&(py-1)*H/QH<y1)bad++;}
+    const free=1-bad/(QW*QH);if(free<0.55)out.push(`Card ${k+1} covers too much of the ${j.ratio} frame for the quality check (${Math.round(free*100)}% left, 55% needed). Use smaller text sizes (about 70% of the 9:16 sizes) or fewer lines.`);});
+  return out;}
 
 function campaignSection(j){const c=finishDraft.cmp;const saved=Object.keys(savedCampaigns());
   const head=`<div class="line"></div><h2>Timed campaign</h2><label><input type="checkbox" ${c.enabled?'checked':''} onchange="finishDraft.cmp.enabled=this.checked;render()"> Timed text cards and per-card voiceover</label>`;
