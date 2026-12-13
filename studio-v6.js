@@ -404,10 +404,10 @@ function validCampaignPlan(c,j){const secs=voVideoSeconds(j);
 function assistantSection(j){if(!campaignAvailable)return '';const a=finishDraft.ai,secs=voVideoSeconds(j),ok=clean(j);
   const sel=(k,label,choices)=>field(label,`<select onchange="finishDraft.ai.${k}=this.value;render()" ${disable(a.busy)}>${opts(choices,a[k])}</select>`);
   let h=`<div class="line"></div><h2>AI Campaign Assistant</h2><p class="muted">Write one prompt. AI suggests the text cards and a voiceover script for each card. Nothing changes until you apply it. Voiceover and rendering stay manual.</p>`;
-  h+=field('Campaign prompt',`<textarea maxlength="1500" ${disable(a.busy)} placeholder="Create a New Year campaign for families, Thai text, bright female voiceover, 5 cards…" oninput="finishDraft.ai.prompt=this.value">${esc(a.prompt)}</textarea>`);
+  h+=field('Campaign prompt',`<textarea maxlength="1500" ${disable(a.busy)} placeholder="Create a New Year campaign for families, Thai text, bright female voiceover, 5 cards…" oninput="finishDraft.ai.prompt=this.value;aiSyncButtons()">${esc(a.prompt)}</textarea>`);
   h+=`<div class="row">${sel('language','Campaign language',[['auto','Auto'],['th','Thai'],['en','English']])}${sel('cards','Number of cards',[['auto','Auto'],...[1,2,3,4,5,6].map(n=>[String(n),String(n)])])}${sel('style','Creative style',aiStyles())}${sel('voice','Voice preference',aiVoiceChoices())}</div>`;
   h+=`<p class="muted">Video duration ${secs?esc(secs.toFixed(1))+' s':'unknown'} · Aspect ratio ${esc(j.ratio||'—')} (from the selected video). A number of cards chosen here wins over a number in the prompt.</p>`;
-  h+=`<div class="row"><button class="primary" ${disable(a.busy||!ok||!a.prompt.trim()||!connected)} onclick="aiGenerate(false)">${a.busy?'Generating…':'Generate campaign cards'}</button><button ${disable(a.busy||!ok||!a.prompt.trim()||!connected||!(a.result||a.error))} onclick="aiGenerate(true)">Regenerate suggestions</button>${a.pending&&!a.busy?`<button onclick="aiGenerate(false,true)">Check again</button>`:''}</div>`;
+  h+=`<div class="row"><button id="aiGenBtn" class="primary" ${disable(a.busy||!ok||!a.prompt.trim()||!connected)} onclick="aiGenerate(false)">${a.busy?'Generating…':'Generate campaign cards'}</button><button id="aiRegenBtn" ${disable(a.busy||!ok||!a.prompt.trim()||!connected||!(a.result||a.error))} onclick="aiGenerate(true)">Regenerate suggestions</button>${a.pending&&!a.busy?`<button onclick="aiGenerate(false,true)">Check again</button>`:''}</div>`;
   if(!ok)h+='<p class="muted">Choose a verified clean Generate / Replace version first.</p>';
   if(a.error)h+=`<div class="notice err">${esc(a.error)}</div>`;
   if(a.undo&&!a.result)h+=`<div class="notice">Suggestion applied. <button onclick="aiUndo()">Undo apply (restore previous cards)</button></div>`;
@@ -421,6 +421,8 @@ function assistantSection(j){if(!campaignAvailable)return '';const a=finishDraft
     h+=c.cards.map((x,k)=>`<div class="panel" style="margin-top:8px"><b>Card ${k+1} · ${esc(x.start_seconds.toFixed(1))}–${esc(x.end_seconds.toFixed(1))} s · ${esc(x.role||'')}</b>${cardPreview(cmpCard(x),j)}<p><b>Advertising copy:</b> ${esc(x.lines.map(l=>l.text).join(' / '))}<br><b>Voiceover script:</b> ${esc(x.script||'—')}</p></div>`).join('');
     h+=`<div class="row"><button class="primary" onclick="aiApply()">Apply to Timed Campaign</button><button onclick="aiDiscard()">Discard suggestion</button></div><p class="muted">Applying fills the Timed Campaign editor below. You can still edit every card, choose the voice, generate the voiceover and render yourself.</p></div>`;}
   return h;}
+// Typing does not re-render the page (that would drop the cursor); only the two buttons follow the prompt box.
+function aiSyncButtons(){const a=finishDraft?.ai,j=current();if(!a||!j)return;const off=a.busy||!clean(j)||!a.prompt.trim()||!connected,g=$('aiGenBtn'),r=$('aiRegenBtn');if(g)g.disabled=off;if(r)r.disabled=off||!(a.result||a.error);}
 async function aiGenerate(regen,again=false){const j=current(),a=finishDraft?.ai;if(!j||!a||a.busy||!campaignAvailable)return;const p=a.prompt.trim();
   if(!p||p.length>1500)return msg('Write a campaign prompt (1–1500 characters).',true);if(!clean(j))return msg('Choose a verified clean Generate / Replace version first.',true);
   if(regen)a.variant=Math.min(50,a.variant+1);
