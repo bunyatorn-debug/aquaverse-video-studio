@@ -235,6 +235,8 @@ const AQV_I18N_ENTRIES = [
   ['fin.opt_hint', 'You can add opening text, closing text, both, or neither.', 'เลือกใส่ข้อความเปิด ข้อความปิด ทั้งสองอย่าง หรือไม่ใส่เลยก็ได้'],
   ['fin.opt_off', 'Not added to the video.', 'ไม่ใส่ในวิดีโอ'],
   ['fin.suggested', 'Suggested', 'ข้อความแนะนำ'],
+  ['fin.text_style', 'Text style (opening text / CTA)', 'รูปแบบข้อความ (ข้อความเปิด / CTA)'],
+  ['fin.text_style_hint', 'Applies only to the opening text and closing CTA. Logo settings are below.', 'ใช้กับข้อความเปิดและข้อความปิด / CTA เท่านั้น การตั้งค่าโลโก้อยู่ด้านล่าง'],
   ['fin.opt_empty', 'Type the opening/closing text or switch it off.', 'กรุณาพิมพ์ข้อความเปิด/ปิด หรือปิดการใช้งาน'],
   ['fin.logo', 'Company logo', 'โลโก้บริษัท'],
   ['fin.none', 'None', 'ไม่มี'],
